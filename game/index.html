@@ -1,0 +1,1504 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>聖誕糖果童話世界・多區域 3D/2D 冒險</title>
+  <style>
+    /* 基礎全螢幕與防選取設定 */
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: #0f172a;
+      font-family: "Microsoft JhengHei", "PingFang TC", sans-serif;
+    }
+
+    /* 3D 主畫布與 2D 貪吃蛇畫布 */
+    #three-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+    #snake-canvas {
+      display: none; position: fixed; inset: 0; width: 100%; height: 100%;
+      z-index: 12; background: #091326;
+    }
+
+    /* 內嵌 game/ 資料夾 p5.js 遊戲容器 */
+    #p5-frame-wrap {
+      display: none; position: fixed; inset: 0; z-index: 35;
+      background: rgba(9, 13, 22, 0.94);
+    }
+    #p5-frame { width: 100%; height: 100%; border: none; display: block; }
+    #close-p5-btn {
+      position: fixed; top: 14px; right: 14px; z-index: 36;
+      background: #e11d48; color: #fff; border: 2px solid #fde047;
+      border-radius: 999px; padding: 8px 16px; font-weight: 700; cursor: pointer;
+    }
+
+    /* 左上角狀態 HUD */
+    #hud-left {
+      position: fixed; top: 14px; left: 14px; z-index: 20;
+      background: rgba(15, 23, 42, 0.84); color: #fff;
+      padding: 12px 16px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.18);
+      backdrop-filter: blur(6px); min-width: 248px;
+    }
+    .hud-title { font-size: 16px; font-weight: 800; color: #fde047; margin-bottom: 6px; }
+    .hud-row { font-size: 13px; margin: 4px 0; display: flex; justify-content: space-between; gap: 10px; }
+    .bar-bg {
+      width: 100%; height: 10px; background: rgba(255,255,255,0.16);
+      border-radius: 999px; overflow: hidden; margin-top: 4px;
+    }
+    .bar-hp { height: 100%; width: 100%; background: linear-gradient(90deg, #22c55e, #facc15, #ef4444); transition: width 0.2s; }
+
+    /* 右上角房間/BOSS 狀態面板 */
+    #hud-right {
+      display: none; position: fixed; top: 14px; right: 14px; z-index: 20;
+      background: rgba(69, 10, 24, 0.88); color: #fff;
+      padding: 12px 16px; border-radius: 14px; border: 1px solid rgba(251,113,133,0.5);
+      min-width: 245px;
+    }
+    .bar-boss { height: 100%; width: 100%; background: linear-gradient(90deg, #ff2a55, #ff9f1c); transition: width 0.15s; }
+
+    /* 互動提示與中央橫幅訊息 */
+    #door-prompt {
+      display: none; position: fixed; bottom: 112px; left: 50%; transform: translateX(-50%);
+      z-index: 24; background: rgba(255, 250, 240, 0.96); color: #1e293b;
+      padding: 9px 20px; border-radius: 999px; font-size: 14px; font-weight: 800;
+      border: 2px solid #e11d48; box-shadow: 0 8px 24px rgba(0,0,0,0.35); white-space: nowrap;
+    }
+    #toast {
+      position: fixed; top: 18%; left: 50%; transform: translateX(-50%);
+      z-index: 30; background: rgba(15, 23, 42, 0.92); color: #fde047;
+      padding: 10px 22px; border-radius: 999px; font-size: 15px; font-weight: 800;
+      border: 1px solid rgba(253,224,71,0.5); opacity: 0; pointer-events: none;
+      transition: opacity 0.25s ease; white-space: nowrap;
+    }
+    #toast.show { opacity: 1; }
+
+    /* 小矮人問答視窗 */
+    #quiz-modal {
+      display: none; position: fixed; inset: 0; z-index: 45;
+      background: rgba(10, 15, 30, 0.78); align-items: center; justify-content: center; padding: 16px;
+    }
+    #quiz-modal.show { display: flex; }
+    .modal-card {
+      background: #fffaf0; color: #1e293b; width: 100%; max-width: 430px;
+      border-radius: 20px; padding: 22px 24px; border: 3px solid #e11d48;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.45);
+    }
+    .quiz-badge {
+      display: inline-block; background: #fee2e2; color: #be123c;
+      font-size: 12px; font-weight: 800; padding: 4px 10px; border-radius: 999px; margin-bottom: 8px;
+    }
+    .quiz-title { font-size: 17px; font-weight: 800; line-height: 1.45; margin-bottom: 14px; }
+    .quiz-list { display: flex; flex-direction: column; gap: 9px; }
+    .quiz-btn {
+      text-align: left; background: #f1f5f9; color: #0f172a;
+      border: 1.5px solid #cbd5e1; border-radius: 12px; padding: 10px 14px;
+      font-size: 15px; font-weight: 700; cursor: pointer;
+    }
+    .quiz-btn:hover { background: #fef08a; border-color: #eab308; }
+
+    /* 結算視窗 */
+    #end-modal {
+      display: none; position: fixed; inset: 0; z-index: 50;
+      background: rgba(10, 15, 30, 0.82); align-items: center; justify-content: center; padding: 16px;
+    }
+    #end-modal.show { display: flex; }
+    .end-box {
+      background: #fffaf0; color: #1e293b; width: 100%; max-width: 380px;
+      border-radius: 20px; padding: 24px 26px; text-align: center; border: 3px solid #16a34a;
+    }
+    .end-box h2 { margin: 0 0 10px; color: #15803d; }
+    .end-box p { margin: 0 0 18px; line-height: 1.5; }
+    .end-box button {
+      background: #e11d48; color: #fff; border: none; border-radius: 999px;
+      padding: 10px 24px; font-size: 15px; font-weight: 800; cursor: pointer;
+    }
+
+    /* 桌機與手機操作按鈕 */
+    #touch-ui {
+      position: fixed; bottom: 16px; left: 16px; right: 16px; z-index: 25;
+      display: flex; justify-content: space-between; align-items: flex-end; pointer-events: none;
+    }
+    .dpad {
+      pointer-events: auto;
+      display: grid; grid-template-columns: 50px 50px 50px; grid-template-rows: 50px 50px; gap: 6px;
+    }
+    .btn-group { pointer-events: auto; display: flex; align-items: flex-end; gap: 10px; }
+    .tbtn {
+      background: rgba(255,255,255,0.22); color: #fff;
+      border: 1.5px solid rgba(255,255,255,0.48); border-radius: 14px;
+      font-weight: 800; display: flex; align-items: center; justify-content: center;
+      backdrop-filter: blur(4px); touch-action: none; cursor: pointer;
+    }
+    .tbtn.dir { font-size: 18px; }
+    .tbtn.door { height: 54px; padding: 0 14px; border-radius: 16px; font-size: 14px; background: rgba(14,165,233,0.85); }
+    .tbtn.atk { width: 70px; height: 70px; border-radius: 50%; font-size: 14px; background: rgba(225,29,72,0.9); border-color: #fde047; }
+    .tbtn:active, .tbtn.active { transform: scale(0.95); filter: brightness(1.15); }
+  </style>
+</head>
+<body>
+  <canvas id="three-canvas"></canvas>
+  <canvas id="snake-canvas"></canvas>
+
+  <!-- 內嵌 game/ 資料夾的 p5.js 電動玩具遊戲 -->
+  <div id="p5-frame-wrap">
+    <button id="close-p5-btn">離開電玩店</button>
+    <iframe id="p5-frame" src="about:blank"></iframe>
+  </div>
+
+  <!-- 左上角 HUD -->
+  <div id="hud-left">
+    <div class="hud-title" id="hud-mode">🎄 聖誕糖果小鎮</div>
+    <div class="hud-row"><span id="hp-label">白雪公主 HP</span><span id="hp-val">100 / 100</span></div>
+    <div class="bar-bg"><div class="bar-hp" id="hp-bar"></div></div>
+    <div class="hud-row" style="margin-top:8px;"><span id="score-label">得分</span><strong id="score-val">0</strong></div>
+    <div class="hud-row"><span id="extra-label">區域狀態</span><strong id="extra-val">探索中</strong></div>
+  </div>
+
+  <!-- 右上角 BOSS / 房間難度面板 -->
+  <div id="hud-right">
+    <div class="hud-title" id="boss-title" style="margin-bottom:4px;">BOSS 狀態</div>
+    <div class="bar-bg"><div class="bar-boss" id="boss-bar"></div></div>
+  </div>
+
+  <div id="door-prompt">按 [E] 或「開門」進入</div>
+  <div id="toast"></div>
+
+  <!-- 小矮人問答彈窗 -->
+  <div id="quiz-modal">
+    <div class="modal-card">
+      <div class="quiz-badge" id="quiz-dwarf-badge">小矮人提問</div>
+      <div class="quiz-title" id="quiz-question"></div>
+      <div class="quiz-list" id="quiz-options"></div>
+    </div>
+  </div>
+
+  <!-- 結算彈窗 -->
+  <div id="end-modal">
+    <div class="end-box">
+      <h2 id="end-title">遊戲結束</h2>
+      <p id="end-desc"></p>
+      <button id="end-btn">重新開始</button>
+    </div>
+  </div>
+
+  <!-- 方向按鈕、開門按鈕、攻擊按鈕 -->
+  <div id="touch-ui">
+    <div class="dpad">
+      <div></div>
+      <div class="tbtn dir" data-key="ArrowUp">↑</div>
+      <div></div>
+      <div class="tbtn dir" data-key="ArrowLeft">←</div>
+      <div class="tbtn dir" data-key="ArrowDown">↓</div>
+      <div class="tbtn dir" data-key="ArrowRight">→</div>
+    </div>
+    <div class="btn-group">
+      <div class="tbtn door" id="btn-door">開門 (E)</div>
+      <div class="tbtn atk" id="btn-atk">攻擊<br/>(Space)</div>
+    </div>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.169.0/build/three.module.js"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from "three";
+
+    // =========================================================================
+    // 1. 場景、相機與渲染器初始化
+    // =========================================================================
+    const threeCanvas = document.getElementById("three-canvas");
+    const snakeCanvas = document.getElementById("snake-canvas");
+    const snakeCtx = snakeCanvas.getContext("2d");
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x132242);
+    scene.fog = new THREE.FogExp2(0x132242, 0.011);
+
+    const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 200);
+    const renderer = new THREE.WebGLRenderer({ canvas: threeCanvas, antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+
+    scene.add(new THREE.HemisphereLight(0xe0f2fe, 0x334155, 1.2));
+    const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.35);
+    dirLight.position.set(18, 28, 16);
+    dirLight.castShadow = true;
+    scene.add(dirLight);
+
+    // =========================================================================
+    // 2. 全域狀態與模式管理（town / bossRoom / mario3d / snake2d / p5Arcade）
+    // =========================================================================
+    const WORLD_W = 24;
+    const WORLD_D = 18;
+
+    let currentMode = "town"; // "town" | "bossRoom" | "mario3d" | "snake2d" | "p5Arcade"
+    let modalLocked = false;
+    let gameEnded = false;
+
+    let princessHp = 100;
+    const princessMaxHp = 100;
+    let score = 0;
+    let lastArcadeScore = 0;
+    let arcadeClearedBanner = false;
+
+    const playerAnim = {
+      speed: 9.5,
+      walkPhase: 0,
+      atkCooldown: 0,
+      invuln: 0,
+      vy: 0,
+      onGround: true
+    };
+
+    const townGroup = new THREE.Group();
+    const roomArenaGroup = new THREE.Group();
+    const marioGroup = new THREE.Group();
+    const bulletsGroup = new THREE.Group();
+    const enemyBulletsGroup = new THREE.Group();
+    scene.add(townGroup, roomArenaGroup, marioGroup, bulletsGroup, enemyBulletsGroup);
+
+    const colliders = [];     // { x, z, r } 小鎮障礙物碰撞
+    const doors = [];         // { id, name, kind, doorPivot, pos, difficulty, hasSmallMobs, rapidBoss }
+    const dwarfs = [];        // { group, name, baseX, baseZ, phase, angryTimer, quizCooldown }
+    const playerShots = [];
+    const enemyShots = [];
+
+    // 房間 BOSS 與小怪狀態
+    let currentRoomInfo = null;
+    let bossActive = false;
+    let bossHp = 100;
+    let bossMaxHp = 100;
+    let bossBurstTimer = 1.2;
+    let bossBurstLeft = 0;
+    let bossBurstGap = 0;
+    let bossMovePhase = 0;
+    const smallMonsters = []; // { mesh, hp, movePhase }
+
+    // 3D 跑跑馬力歐（1-10 關，每關 7 條命，跳上旗子進下一關）
+    let marioLevel = 1;
+    const MARIO_MAX_LEVEL = 10;
+    let marioLives = 7;
+    let marioFlagMesh = null;
+    const marioPlatforms = [];
+    const marioHazards = [];
+
+    // 2D 貪吃蛇（右上角區域，0 分起跳，撞其他蛇或撞牆即輸）
+    let snakeState = null;
+
+    // =========================================================================
+    // 3. 建立白雪公主主角（三角柱體裙子、方塊身體、球形頭、圓柱手腳、紅帽）
+    // =========================================================================
+    const princess = new THREE.Group();
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xfde2c8 });
+
+    // 圓柱手腳
+    const limbGeo = new THREE.CylinderGeometry(0.11, 0.11, 0.52, 10);
+    const legMat = new THREE.MeshStandardMaterial({ color: 0x1e293b });
+    const pLegL = new THREE.Mesh(limbGeo, legMat); pLegL.position.set(-0.18, 0.26, 0);
+    const pLegR = new THREE.Mesh(limbGeo, legMat); pLegR.position.set(0.18, 0.26, 0);
+
+    const pArmL = new THREE.Mesh(limbGeo, skinMat); pArmL.position.set(-0.44, 1.35, 0);
+    const pArmR = new THREE.Mesh(limbGeo, skinMat); pArmR.position.set(0.44, 1.35, 0);
+
+    // 三角柱體裙子（3 邊柱體，上下垂直高度 0.85）
+    const pSkirt = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.34, 0.78, 0.85, 3),
+      new THREE.MeshStandardMaterial({ color: 0x2563eb })
+    );
+    pSkirt.position.y = 0.92;
+    pSkirt.rotation.y = Math.PI / 6;
+    pSkirt.castShadow = true;
+
+    // 方塊身體（紅色上衣方塊）
+    const pTorso = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.5, 0.46), new THREE.MeshStandardMaterial({ color: 0xdc2626 }));
+    pTorso.position.y = 1.55; pTorso.castShadow = true;
+
+    // 球形頭 + 黑髮 + 紅色帽子
+    const pHead = new THREE.Mesh(new THREE.SphereGeometry(0.36, 16, 16), skinMat);
+    pHead.position.y = 2.08; pHead.castShadow = true;
+
+    const pHair = new THREE.Mesh(new THREE.SphereGeometry(0.39, 16, 16), new THREE.MeshStandardMaterial({ color: 0x18181b }));
+    pHair.position.set(0, 2.12, -0.06);
+
+    const pHat = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.45, 14), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
+    pHat.position.set(0, 2.52, 0);
+
+    princess.add(pLegL, pLegR, pSkirt, pTorso, pArmL, pArmR, pHead, pHair, pHat);
+    scene.add(princess);
+
+    // 大怪獸（BOSS）模型
+    const bossMesh = new THREE.Group();
+    const bossMat = new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.55 });
+    const bBody = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.4, 2.0), bossMat);
+    bBody.position.y = 1.2; bBody.castShadow = true;
+    const bHead = new THREE.Mesh(new THREE.SphereGeometry(0.95, 14, 14), bossMat);
+    bHead.position.y = 2.95; bHead.castShadow = true;
+    const bHorn = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.9, 6), new THREE.MeshStandardMaterial({ color: 0xfacc15 }));
+    bHorn.position.y = 4.05;
+    bossMesh.add(bBody, bHead, bHorn);
+    bossMesh.visible = false;
+    scene.add(bossMesh);
+
+    // =========================================================================
+    // 4. 建造 3D 聖誕糖果小鎮（糖果屋、電玩店、拐杖糖路燈、聖誕樹、小矮人）
+    // =========================================================================
+    function buildTown() {
+      clearGroup(townGroup);
+      colliders.length = 0;
+      doors.length = 0;
+      dwarfs.length = 0;
+
+      // 雪地與十字道路
+      const snowGround = new THREE.Mesh(
+        new THREE.PlaneGeometry(WORLD_W * 2, WORLD_D * 2),
+        new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.88 })
+      );
+      snowGround.rotation.x = -Math.PI / 2;
+      snowGround.receiveShadow = true;
+      townGroup.add(snowGround);
+
+      const roadH = new THREE.Mesh(
+        new THREE.PlaneGeometry(WORLD_W * 2, 4.6),
+        new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.9 })
+      );
+      roadH.rotation.x = -Math.PI / 2; roadH.position.y = 0.02;
+      townGroup.add(roadH);
+
+      const roadV = new THREE.Mesh(
+        new THREE.PlaneGeometry(4.6, WORLD_D * 2),
+        new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.9 })
+      );
+      roadV.rotation.x = -Math.PI / 2; roadV.position.y = 0.02;
+      townGroup.add(roadV);
+
+      // 四象限區域地板提示（左下 60分房、右上 85分房＋貪吃蛇、右下 3D跑跑馬力歐）
+      addZoneMarker(-12, 9.5, 10, 7, 0xfbbf24, 0.16);
+      addZoneMarker(12, -9.5, 10, 7, 0xf43f5e, 0.16);
+      addZoneMarker(12, 9.5, 10, 7, 0x38bdf8, 0.18);
+
+      // 1) 左下角房間：難度 60/100（只有大怪獸）
+      createRoomBuilding({
+        id: "room_sw",
+        name: "左下角房間（難度 60/100・只有大怪獸）",
+        kind: "bossRoom",
+        x: -13, z: 9.5,
+        wallColor: 0xfde68a, roofColor: 0xf59e0b,
+        signText: "60分房",
+        difficulty: 60, hasSmallMobs: false, rapidBoss: false
+      });
+
+      // 2) 右上角房間：難度 85/100（有大怪獸與小怪獸，大怪獸會連續攻擊）
+      createRoomBuilding({
+        id: "room_ne",
+        name: "右上角房間（難度 85/100・大小怪獸＋連續攻擊）",
+        kind: "bossRoom",
+        x: 13, z: -9.5,
+        wallColor: 0xfecdd3, roofColor: 0xe11d48,
+        signText: "85分房",
+        difficulty: 85, hasSmallMobs: true, rapidBoss: true
+      });
+
+      // 3) 電玩店（串接 game/ 資料夾 p5.js 電動玩具遊戲）
+      createRoomBuilding({
+        id: "arcade_shop",
+        name: "聖誕電玩店（p5.js 闖關測驗）",
+        kind: "p5Arcade",
+        x: -13, z: -9.5,
+        wallColor: 0xdbeafe, roofColor: 0x7c3aed,
+        signText: "GAME 電玩店",
+        difficulty: 0, hasSmallMobs: false, rapidBoss: false
+      });
+
+      // 4) 右上角 2D 貪吃蛇傳送門（0 分起跳，撞其他蛇或撞牆輸）
+      createPortalDoor({
+        id: "portal_snake",
+        name: "右上角 2D 貪吃蛇（0分起跳）",
+        kind: "snake2d",
+        x: 6.5, z: -4.5,
+        color: 0x10b981
+      });
+
+      // 5) 右下角 3D 跑跑馬力歐傳送門（1-10 關，每關 7 條命，跳上旗子過關）
+      createPortalDoor({
+        id: "portal_mario",
+        name: "右下角 3D 跑跑馬力歐（1-10關・7條命）",
+        kind: "mario3d",
+        x: 13, z: 9.5,
+        color: 0xef4444
+      });
+
+      // 拐杖糖路燈
+      const lampSpots = [[-4.5, -3.5], [4.5, -3.5], [-4.5, 3.5], [4.5, 3.5]];
+      lampSpots.forEach(([lx, lz]) => {
+        const g = new THREE.Group();
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 4.0, 10), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+        pole.position.y = 2.0;
+        const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.135, 0.55, 10), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
+        stripe.position.y = 2.1;
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 10), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+        bulb.position.y = 4.15;
+        g.add(pole, stripe, bulb);
+        g.position.set(lx, 0, lz);
+        townGroup.add(g);
+        colliders.push({ x: lx, z: lz, r: 0.45 });
+      });
+
+      // 聖誕樹
+      const treeSpots = [[-21, 0], [21, 0], [0, -15], [0, 15], [-6, -13], [6, 13]];
+      treeSpots.forEach(([tx, tz]) => {
+        const g = new THREE.Group();
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 1.1, 8), new THREE.MeshStandardMaterial({ color: 0x5c3a21 }));
+        trunk.position.y = 0.55; g.add(trunk);
+        for (let i = 0; i < 3; i++) {
+          const cone = new THREE.Mesh(
+            new THREE.ConeGeometry(1.65 - i * 0.38, 1.85, 10),
+            new THREE.MeshStandardMaterial({ color: 0x15803d })
+          );
+          cone.position.y = 1.6 + i * 1.0; cone.castShadow = true;
+          g.add(cone);
+        }
+        const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+        star.position.y = 4.7; g.add(star);
+        g.position.set(tx, 0, tz);
+        townGroup.add(g);
+        colliders.push({ x: tx, z: tz, r: 1.0 });
+      });
+
+      // 很多小矮人（答對加血繼續走，答錯扣血且小矮人生氣停留 3 秒）
+      const dwarfSpots = [
+        { name: "開心果小矮人", x: -7, z: -1.2, hat: 0xef4444 },
+        { name: "薑餅小矮人", x: 7, z: -1.2, hat: 0x22c55e },
+        { name: "雪花小矮人", x: -7, z: 1.5, hat: 0xeab308 },
+        { name: "拐杖小矮人", x: 7, z: 1.5, hat: 0xa855f7 },
+        { name: "鈴鐺小矮人", x: 0, z: -7.5, hat: 0xf97316 },
+        { name: "糖果小矮人", x: 0, z: 7.5, hat: 0x06b6d4 }
+      ];
+      dwarfSpots.forEach((d, idx) => {
+        const g = new THREE.Group();
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.44, 0.85, 10), new THREE.MeshStandardMaterial({ color: 0x3b82f6 }));
+        body.position.y = 0.42;
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 12), skinMat);
+        head.position.y = 1.04;
+        const hat = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.62, 10), new THREE.MeshStandardMaterial({ color: d.hat }));
+        hat.position.y = 1.54;
+        g.add(body, head, hat);
+        g.position.set(d.x, 0, d.z);
+        townGroup.add(g);
+        dwarfs.push({
+          group: g, name: d.name, baseX: d.x, baseZ: d.z,
+          phase: idx * 1.1, angryTimer: 0, quizCooldown: 0
+        });
+      });
+    }
+
+    function addZoneMarker(x, z, w, d, color, opacity) {
+      const m = new THREE.Mesh(
+        new THREE.PlaneGeometry(w, d),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity })
+      );
+      m.rotation.x = -Math.PI / 2;
+      m.position.set(x, 0.015, z);
+      townGroup.add(m);
+    }
+
+    function createRoomBuilding(cfg) {
+      const house = new THREE.Group();
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(4.8, 3.2, 4.2), new THREE.MeshStandardMaterial({ color: cfg.wallColor }));
+      wall.position.y = 1.6; wall.castShadow = true;
+
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(3.9, 2.2, 4), new THREE.MeshStandardMaterial({ color: cfg.roofColor }));
+      roof.position.y = 4.25; roof.rotation.y = Math.PI / 4; roof.castShadow = true;
+
+      // 招牌（清楚辨識電玩店或房間難度）
+      const sign = new THREE.Mesh(
+        new THREE.BoxGeometry(2.6, 0.65, 0.25),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, emissive: cfg.roofColor, emissiveIntensity: 0.35 })
+      );
+      sign.position.set(0, 2.75, 2.22);
+
+      // 轉軸門
+      const doorPivot = new THREE.Group();
+      doorPivot.position.set(-0.6, 0, 2.15);
+      const panel = new THREE.Mesh(
+        new THREE.BoxGeometry(1.2, 1.9, 0.2),
+        new THREE.MeshStandardMaterial({ color: cfg.kind === "p5Arcade" ? 0x38bdf8 : 0xe11d48 })
+      );
+      panel.position.set(0.6, 0.95, 0);
+      doorPivot.add(panel);
+
+      house.add(wall, roof, sign, doorPivot);
+      house.position.set(cfg.x, 0, cfg.z);
+      townGroup.add(house);
+
+      colliders.push({ x: cfg.x, z: cfg.z, r: 2.9 });
+      doors.push({
+        ...cfg,
+        doorPivot,
+        pos: new THREE.Vector3(cfg.x, 0, cfg.z + 2.55)
+      });
+    }
+
+    function createPortalDoor(cfg) {
+      const g = new THREE.Group();
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(1.45, 0.18, 12, 24),
+        new THREE.MeshBasicMaterial({ color: cfg.color })
+      );
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = 0.2;
+
+      const arch = new THREE.Mesh(
+        new THREE.BoxGeometry(1.8, 2.2, 0.3),
+        new THREE.MeshStandardMaterial({ color: cfg.color, emissive: cfg.color, emissiveIntensity: 0.3 })
+      );
+      arch.position.set(0, 1.1, -1.3);
+
+      g.add(ring, arch);
+      g.position.set(cfg.x, 0, cfg.z);
+      townGroup.add(g);
+
+      doors.push({
+        ...cfg,
+        doorPivot: arch,
+        pos: new THREE.Vector3(cfg.x, 0, cfg.z)
+      });
+    }
+
+    // =========================================================================
+    // 5. 小矮人問答系統（答對加血、答錯扣血且小矮人生氣停留 3 秒）
+    // =========================================================================
+    const QUESTIONS = [
+      { q: "聖誕節常見的拐杖糖，經典顏色是什麼？", opts: ["紅白條紋", "黑黃條紋", "藍綠條紋"], ans: 0 },
+      { q: "白雪公主在森林裡與誰一起生活？", opts: ["七個小矮人", "三隻小豬", "忍者龜"], ans: 0 },
+      { q: "聖誕樹頂端最常擺放什麼裝飾？", opts: ["星星或天使", "平底鍋", "交通錐"], ans: 0 },
+      { q: "糖果屋（薑餅屋）常見哪種屋頂裝飾？", opts: ["糖霜與糖果", "柏油碎石", "水泥磚"], ans: 0 }
+    ];
+
+    function triggerDwarfQuiz(dwarf) {
+      modalLocked = true;
+      keys = {};
+      const item = QUESTIONS[Math.floor(Math.random() * QUESTIONS.length)];
+      document.getElementById("quiz-dwarf-badge").textContent = `🧝 ${dwarf.name} 提問`;
+      document.getElementById("quiz-question").textContent = item.q;
+      const listEl = document.getElementById("quiz-options");
+      listEl.innerHTML = "";
+
+      item.opts.forEach((opt, idx) => {
+        const btn = document.createElement("button");
+        btn.className = "quiz-btn";
+        btn.textContent = `${["A", "B", "C"][idx]}. ${opt}`;
+        btn.onclick = () => {
+          document.getElementById("quiz-modal").classList.remove("show");
+          modalLocked = false;
+          dwarf.quizCooldown = 3.5;
+
+          if (idx === item.ans) {
+            princessHp = Math.min(princessMaxHp, princessHp + 20);
+            score += 50;
+            princess.position.z += 1.3;
+            showToast("答對了！加血 +20 HP，可繼續往前走");
+          } else {
+            princessHp = Math.max(0, princessHp - 20);
+            dwarf.angryTimer = 3.0; // 小矮人生氣停留 3 秒
+            dwarf.group.children[2].material.color.setHex(0xff0000);
+            showToast("答錯囉！扣血 -20 HP，小矮人生氣停留 3 秒");
+            if (princessHp <= 0) {
+              openEnd("💔 白雪公主體力歸零", `目前得分：${score} 分`, "重新開始");
+            }
+          }
+          updateHUD();
+        };
+        listEl.appendChild(btn);
+      });
+
+      document.getElementById("quiz-modal").classList.add("show");
+    }
+
+    // =========================================================================
+    // 6. 房間 BOSS 戰（左下 60分只有大怪獸 / 右上 85分大小怪獸＋連續攻擊）
+    // =========================================================================
+    function enterBossRoom(doorObj) {
+      currentMode = "bossRoom";
+      currentRoomInfo = doorObj;
+      townGroup.visible = false;
+      roomArenaGroup.visible = true;
+      clearGroup(roomArenaGroup);
+      clearShots();
+
+      const arenaFloor = new THREE.Mesh(
+        new THREE.CircleGeometry(15.5, 36),
+        new THREE.MeshStandardMaterial({ color: doorObj.rapidBoss ? 0x3b0d1e : 0x2a1d0d, roughness: 0.75 })
+      );
+      arenaFloor.rotation.x = -Math.PI / 2; arenaFloor.receiveShadow = true;
+      roomArenaGroup.add(arenaFloor);
+
+      // 出口門（走近或按開門鍵返回小鎮）
+      const exitDoor = new THREE.Mesh(
+        new THREE.BoxGeometry(2.0, 2.5, 0.35),
+        new THREE.MeshStandardMaterial({ color: 0x22c55e })
+      );
+      exitDoor.position.set(0, 1.25, 14.2);
+      roomArenaGroup.add(exitDoor);
+
+      princess.position.set(0, 0, 10.5);
+      princess.rotation.y = Math.PI;
+
+      // 依房間難度設定怪獸
+      bossActive = true;
+      bossMaxHp = doorObj.difficulty === 85 ? 160 : 100;
+      bossHp = bossMaxHp;
+      bossBurstTimer = 1.0;
+      bossBurstLeft = 0;
+      bossMesh.position.set(0, 0, -5.5);
+      bossMesh.visible = true;
+
+      smallMonsters.length = 0;
+      if (doorObj.hasSmallMobs) {
+        const mobOffsets = [[-5.5, -2], [5.5, -2], [0, 1.5]];
+        mobOffsets.forEach(([mx, mz], i) => {
+          const mMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(0.95, 1.1, 0.95),
+            new THREE.MeshStandardMaterial({ color: 0xf97316 })
+          );
+          mMesh.position.set(mx, 0.55, mz);
+          roomArenaGroup.add(mMesh);
+          smallMonsters.push({ mesh: mMesh, hp: 40, phase: i * 1.4 });
+        });
+      }
+
+      document.getElementById("hud-right").style.display = "block";
+      document.getElementById("boss-title").textContent =
+        `難度 ${doorObj.difficulty}/100 ${doorObj.rapidBoss ? "（大小怪獸＋連續攻擊）" : "（只有大怪獸）"}`;
+      updateHUD();
+      showToast(`進入${doorObj.name}！按空白鍵攻擊！`);
+    }
+
+    function exitToTown(spawnPos = null) {
+      currentMode = "town";
+      currentRoomInfo = null;
+      bossActive = false;
+      bossMesh.visible = false;
+      roomArenaGroup.visible = false;
+      marioGroup.visible = false;
+      snakeCanvas.style.display = "none";
+      threeCanvas.style.display = "block";
+      townGroup.visible = true;
+      clearShots();
+
+      document.getElementById("hud-right").style.display = "none";
+      if (spawnPos) {
+        princess.position.set(spawnPos.x, 0, spawnPos.z);
+      }
+      princess.rotation.y = 0;
+      updateHUD();
+    }
+
+    // =========================================================================
+    // 7. 串接 game/ 資料夾 p5.js 電動玩具遊戲
+    // =========================================================================
+    function enterP5Arcade(doorObj) {
+      currentMode = "p5Arcade";
+      currentRoomInfo = doorObj;
+      modalLocked = true;
+      keys = {};
+      const wrap = document.getElementById("p5-frame-wrap");
+      const iframe = document.getElementById("p5-frame");
+      wrap.style.display = "block";
+      iframe.src = "./game/index.html";
+      showToast("進入電玩店，載入 p5.js 闖關測驗...");
+    }
+
+    function closeP5Arcade(resultScore = 0, cleared = false) {
+      const wrap = document.getElementById("p5-frame-wrap");
+      const iframe = document.getElementById("p5-frame");
+      wrap.style.display = "none";
+      iframe.src = "about:blank";
+      modalLocked = false;
+
+      if (cleared) {
+        lastArcadeScore = resultScore;
+        score += resultScore;
+        arcadeClearedBanner = true;
+      }
+      exitToTown({ x: -13, z: -6.2 });
+      if (cleared) {
+        showToast(`🎉 闖關完成！得分：${resultScore} 分`);
+      }
+    }
+
+    document.getElementById("close-p5-btn").addEventListener("click", () => closeP5Arcade(0, false));
+    window.addEventListener("message", (ev) => {
+      if (ev.data && ev.data.type === "P5_STAGE_COMPLETE") {
+        closeP5Arcade(ev.data.score || 0, true);
+      }
+    });
+
+    // =========================================================================
+    // 8. 右上角 2D 貪吃蛇（0 分起跳，撞其他蛇或撞牆即輸）
+    // =========================================================================
+    function startSnake2D() {
+      currentMode = "snake2d";
+      threeCanvas.style.display = "none";
+      snakeCanvas.style.display = "block";
+      resizeSnakeCanvas();
+
+      const gridSize = 24;
+      const cols = Math.max(12, Math.floor(snakeCanvas.width / gridSize));
+      const rows = Math.max(10, Math.floor((snakeCanvas.height - 90) / gridSize));
+      const offsetX = Math.floor((snakeCanvas.width - cols * gridSize) / 2);
+      const offsetY = Math.floor((snakeCanvas.height - rows * gridSize) / 2) + 20;
+
+      snakeState = {
+        gridSize, cols, rows, offsetX, offsetY,
+        score: 0, // 嚴格從 0 分開始計算
+        dir: { x: 1, y: 0 },
+        nextDir: { x: 1, y: 0 },
+        playerSnake: [
+          { x: 5, y: Math.floor(rows / 2) },
+          { x: 4, y: Math.floor(rows / 2) },
+          { x: 3, y: Math.floor(rows / 2) }
+        ],
+        // 另一條 AI 蛇：碰到其他蛇或撞牆即輸
+        otherSnake: [
+          { x: cols - 5, y: Math.floor(rows / 2) },
+          { x: cols - 4, y: Math.floor(rows / 2) },
+          { x: cols - 3, y: Math.floor(rows / 2) }
+        ],
+        otherDir: { x: -1, y: 0 },
+        food: { x: Math.floor(cols / 2), y: Math.floor(rows / 2) },
+        stepTimer: 0,
+        over: false
+      };
+      updateHUD();
+      showToast("右上角 2D 貪吃蛇（0分起跳）！撞其他蛇或撞牆即輸");
+    }
+
+    function resizeSnakeCanvas() {
+      snakeCanvas.width = window.innerWidth;
+      snakeCanvas.height = window.innerHeight;
+    }
+
+    function updateSnake2D(dt) {
+      if (!snakeState || snakeState.over) return;
+      snakeState.stepTimer += dt;
+      if (snakeState.stepTimer < 0.14) return;
+      snakeState.stepTimer = 0;
+
+      snakeState.dir = { ...snakeState.nextDir };
+      const head = snakeState.playerSnake[0];
+      const nextHead = { x: head.x + snakeState.dir.x, y: head.y + snakeState.dir.y };
+
+      // 撞牆判定 -> 輸
+      if (nextHead.x < 0 || nextHead.x >= snakeState.cols || nextHead.y < 0 || nextHead.y >= snakeState.rows) {
+        finishSnakeLose("撞到牆壁了！");
+        return;
+      }
+
+      // 撞到自己或撞到其他蛇 -> 輸
+      const hitSelf = snakeState.playerSnake.some((seg) => seg.x === nextHead.x && seg.y === nextHead.y);
+      const hitOther = snakeState.otherSnake.some((seg) => seg.x === nextHead.x && seg.y === nextHead.y);
+      if (hitSelf || hitOther) {
+        finishSnakeLose("撞到蛇身啦！");
+        return;
+      }
+
+      snakeState.playerSnake.unshift(nextHead);
+      if (nextHead.x === snakeState.food.x && nextHead.y === snakeState.food.y) {
+        snakeState.score += 10;
+        score += 10;
+        snakeState.food = {
+          x: Math.floor(Math.random() * snakeState.cols),
+          y: Math.floor(Math.random() * snakeState.rows)
+        };
+      } else {
+        snakeState.playerSnake.pop();
+      }
+
+      // 其他蛇簡單移動
+      const oHead = snakeState.otherSnake[0];
+      const candidates = [
+        { x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: 1 }, { x: 0, y: -1 }
+      ].filter((d) => !(d.x === -snakeState.otherDir.x && d.y === -snakeState.otherDir.y));
+      const valid = candidates.filter((d) => {
+        const tx = oHead.x + d.x, ty = oHead.y + d.y;
+        return tx >= 0 && tx < snakeState.cols && ty >= 0 && ty < snakeState.rows &&
+          !snakeState.playerSnake.some((s) => s.x === tx && s.y === ty);
+      });
+      if (valid.length > 0) {
+        snakeState.otherDir = valid[Math.floor(Math.random() * valid.length)];
+      }
+      const nextO = { x: oHead.x + snakeState.otherDir.x, y: oHead.y + snakeState.otherDir.y };
+      if (nextO.x >= 0 && nextO.x < snakeState.cols && nextO.y >= 0 && nextO.y < snakeState.rows) {
+        snakeState.otherSnake.unshift(nextO);
+        snakeState.otherSnake.pop();
+      }
+
+      updateHUD();
+    }
+
+    function finishSnakeLose(reason) {
+      snakeState.over = true;
+      openEnd("🐍 貪吃蛇挑戰失敗", `${reason} 本局得分：${snakeState.score} 分`, "回到小鎮 / 重玩");
+    }
+
+    function drawSnake2D() {
+      if (!snakeState) return;
+      const { gridSize, cols, rows, offsetX, offsetY, playerSnake, otherSnake, food } = snakeState;
+      snakeCtx.clearRect(0, 0, snakeCanvas.width, snakeCanvas.height);
+
+      // 棋盤邊框
+      snakeCtx.fillStyle = "#0f172a";
+      snakeCtx.fillRect(offsetX, offsetY, cols * gridSize, rows * gridSize);
+      snakeCtx.strokeStyle = "#38bdf8";
+      snakeCtx.lineWidth = 3;
+      snakeCtx.strokeRect(offsetX, offsetY, cols * gridSize, rows * gridSize);
+
+      // 食物
+      snakeCtx.fillStyle = "#facc15";
+      snakeCtx.beginPath();
+      snakeCtx.arc(offsetX + (food.x + 0.5) * gridSize, offsetY + (food.y + 0.5) * gridSize, gridSize * 0.38, 0, Math.PI * 2);
+      snakeCtx.fill();
+
+      // 玩家蛇（藍白聖誕色）
+      playerSnake.forEach((seg, idx) => {
+        snakeCtx.fillStyle = idx === 0 ? "#60a5fa" : "#2563eb";
+        snakeCtx.fillRect(offsetX + seg.x * gridSize + 2, offsetY + seg.y * gridSize + 2, gridSize - 4, gridSize - 4);
+      });
+
+      // 其他蛇（紅綠條紋色）
+      otherSnake.forEach((seg, idx) => {
+        snakeCtx.fillStyle = idx === 0 ? "#fb7185" : "#e11d48";
+        snakeCtx.fillRect(offsetX + seg.x * gridSize + 2, offsetY + seg.y * gridSize + 2, gridSize - 4, gridSize - 4);
+      });
+    }
+
+    // =========================================================================
+    // 9. 右下角 3D 跑跑馬力歐（1-10 關，每關血量重設為 7 條命，跳上旗子進下一關）
+    // =========================================================================
+    function startMario3D(level = 1) {
+      currentMode = "mario3d";
+      marioLevel = Math.max(1, Math.min(MARIO_MAX_LEVEL, level));
+      marioLives = 7; // 每關血量都重新變成 7 條命
+      playerAnim.vy = 0;
+      playerAnim.onGround = true;
+
+      townGroup.visible = false;
+      roomArenaGroup.visible = false;
+      marioGroup.visible = true;
+      clearGroup(marioGroup);
+      marioPlatforms.length = 0;
+      marioHazards.length = 0;
+      clearShots();
+
+      const trackLen = 46 + marioLevel * 3;
+
+      // 跑道地面
+      const ground = new THREE.Mesh(
+        new THREE.BoxGeometry(10, 1, trackLen),
+        new THREE.MeshStandardMaterial({ color: 0x16a34a })
+      );
+      ground.position.set(0, -0.5, -trackLen / 2 + 4);
+      ground.receiveShadow = true;
+      marioGroup.add(ground);
+
+      // 跳台方塊
+      for (let i = 1; i <= 3; i++) {
+        const pz = -i * 10;
+        const py = 1.2 + (i % 2) * 0.7;
+        const plat = new THREE.Mesh(
+          new THREE.BoxGeometry(4.2, 0.6, 3.2),
+          new THREE.MeshStandardMaterial({ color: 0xf59e0b })
+        );
+        plat.position.set((i % 2 === 0 ? 1.6 : -1.6), py, pz);
+        marioGroup.add(plat);
+        marioPlatforms.push({ x: plat.position.x, y: py + 0.3, z: pz, halfW: 2.1, halfD: 1.6 });
+      }
+
+      // 障礙物（碰到扣 1 條命）
+      for (let h = 1; h <= 2 + Math.floor(marioLevel / 3); h++) {
+        const hz = -h * 11 - 3;
+        const haz = new THREE.Mesh(
+          new THREE.BoxGeometry(1.4, 1.2, 1.4),
+          new THREE.MeshStandardMaterial({ color: 0xef4444 })
+        );
+        haz.position.set(((h % 2) * 2 - 1) * 1.8, 0.6, hz);
+        marioGroup.add(haz);
+        marioHazards.push(haz);
+      }
+
+      // 關卡終點旗子（跳上旗子進入下一關）
+      const flagZ = -trackLen + 6;
+      const pole = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.12, 0.12, 5.5, 10),
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc })
+      );
+      pole.position.set(0, 2.75, flagZ);
+
+      marioFlagMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(1.6, 1.0, 0.15),
+        new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.4 })
+      );
+      marioFlagMesh.position.set(0.85, 4.6, flagZ);
+      marioGroup.add(pole, marioFlagMesh);
+
+      princess.position.set(0, 0, 2);
+      princess.rotation.y = Math.PI;
+      updateHUD();
+      showToast(`3D 跑跑馬力歐 第 ${marioLevel}/10 關！生命重設為 7 條，跳上旗子過關！`);
+    }
+
+    function updateMario3D(dt) {
+      let mx = 0, mz = 0;
+      if (keys["ArrowLeft"] || keys["KeyA"]) mx -= 1;
+      if (keys["ArrowRight"] || keys["KeyD"]) mx += 1;
+      if (keys["ArrowUp"] || keys["KeyW"]) mz -= 1;
+      if (keys["ArrowDown"] || keys["KeyS"]) mz += 1;
+
+      if (mx !== 0 || mz !== 0) {
+        const len = Math.hypot(mx, mz);
+        mx /= len; mz /= len;
+        princess.position.x = Math.max(-4.2, Math.min(4.2, princess.position.x + mx * playerAnim.speed * dt));
+        princess.position.z = Math.min(3.5, princess.position.z + mz * playerAnim.speed * dt);
+        princess.rotation.y = Math.atan2(mx, mz);
+        animateLimbs(dt, true);
+      } else {
+        animateLimbs(dt, false);
+      }
+
+      // 跳躍（空白鍵在馬力歐模式同時可跳躍或攻擊）
+      if ((keys["Space"] || keys["KeyJ"]) && playerAnim.onGround) {
+        playerAnim.vy = 10.5;
+        playerAnim.onGround = false;
+      }
+
+      playerAnim.vy -= 26 * dt;
+      princess.position.y += playerAnim.vy * dt;
+
+      // 平台落地判定
+      let landed = false;
+      for (const p of marioPlatforms) {
+        if (
+          Math.abs(princess.position.x - p.x) < p.halfW + 0.3 &&
+          Math.abs(princess.position.z - p.z) < p.halfD + 0.3 &&
+          princess.position.y <= p.y &&
+          playerAnim.vy <= 0
+        ) {
+          princess.position.y = p.y;
+          playerAnim.vy = 0;
+          playerAnim.onGround = true;
+          landed = true;
+          break;
+        }
+      }
+
+      if (!landed && princess.position.y <= 0) {
+        princess.position.y = 0;
+        playerAnim.vy = 0;
+        playerAnim.onGround = true;
+      }
+
+      // 碰到障礙物扣 1 條命
+      if (playerAnim.invuln <= 0) {
+        for (const h of marioHazards) {
+          if (princess.position.distanceTo(h.position) < 1.25) {
+            marioLives -= 1;
+            playerAnim.invuln = 1.0;
+            princess.position.z += 2.2;
+            updateHUD();
+            showToast(`撞到障礙物！剩餘 ${marioLives} 條命`);
+            if (marioLives <= 0) {
+              openEnd("🍄 跑跑馬力歐挑戰失敗", `第 ${marioLevel} 關生命耗盡，目前得分：${score} 分`, "重新開始");
+              return;
+            }
+          }
+        }
+      }
+
+      // 跳上旗子進入下一關（1-10 關）
+      if (marioFlagMesh) {
+        const dFlag = Math.hypot(princess.position.x - marioFlagMesh.position.x, princess.position.z - marioFlagMesh.position.z);
+        if (dFlag < 2.2 && princess.position.y >= 1.2) {
+          score += 100 * marioLevel;
+          if (marioLevel < MARIO_MAX_LEVEL) {
+            startMario3D(marioLevel + 1);
+          } else {
+            openEnd("🏁 1-10 關全破！", `白雪公主跳上第 10 關旗子！總得分：${score} 分`, "重新開始");
+          }
+        }
+      }
+    }
+
+    // =========================================================================
+    // 10. 攻擊、互動與主迴圈
+    // =========================================================================
+    function handleAttackAction() {
+      if (modalLocked || gameEnded) return;
+      if (currentMode === "mario3d" && playerAnim.onGround) {
+        playerAnim.vy = 10.5;
+        playerAnim.onGround = false;
+      }
+      if (playerAnim.atkCooldown > 0) return;
+      playerAnim.atkCooldown = 0.25;
+      pArmR.rotation.x = -1.3;
+      setTimeout(() => { pArmR.rotation.x = 0; }, 130);
+
+      const dx = Math.sin(princess.rotation.y);
+      const dz = Math.cos(princess.rotation.y);
+      const mesh = new THREE.Mesh(
+        new THREE.SphereGeometry(0.28, 10, 10),
+        new THREE.MeshBasicMaterial({ color: 0xfef08a })
+      );
+      mesh.position.set(princess.position.x + dx * 0.9, princess.position.y + 1.35, princess.position.z + dz * 0.9);
+      bulletsGroup.add(mesh);
+      playerShots.push({ mesh, vx: dx * 22, vz: dz * 22, life: 1.1 });
+    }
+
+    function spawnBossAttack() {
+      const dx = princess.position.x - bossMesh.position.x;
+      const dz = princess.position.z - bossMesh.position.z;
+      const len = Math.hypot(dx, dz) || 1;
+      const mesh = new THREE.Mesh(
+        new THREE.SphereGeometry(0.38, 10, 10),
+        new THREE.MeshBasicMaterial({ color: 0xff2a55 })
+      );
+      mesh.position.set(bossMesh.position.x, 1.5, bossMesh.position.z);
+      enemyBulletsGroup.add(mesh);
+      enemyShots.push({ mesh, vx: (dx / len) * 10.5, vz: (dz / len) * 10.5, life: 2.5 });
+    }
+
+    function handleDoorKey() {
+      if (modalLocked || gameEnded) return;
+      if (currentMode === "town") {
+        const near = getNearbyDoor();
+        if (!near) return;
+        // 開門轉動動畫
+        if (near.doorPivot && near.kind !== "snake2d" && near.kind !== "mario3d") {
+          near.doorPivot.rotation.y = -Math.PI * 0.55;
+        }
+        if (near.kind === "p5Arcade") enterP5Arcade(near);
+        else if (near.kind === "snake2d") startSnake2D();
+        else if (near.kind === "mario3d") startMario3D(1);
+        else if (near.kind === "bossRoom") enterBossRoom(near);
+      } else if (currentMode === "bossRoom") {
+        if (Math.hypot(princess.position.x, princess.position.z - 14.2) < 3.0) {
+          exitToTown({ x: currentRoomInfo.x, z: currentRoomInfo.z + 3.2 });
+        }
+      } else if (currentMode === "snake2d" || currentMode === "mario3d") {
+        exitToTown({ x: 0, z: 4 });
+      }
+    }
+
+    function getNearbyDoor() {
+      for (const d of doors) {
+        if (princess.position.distanceTo(d.pos) < 2.6) return d;
+      }
+      return null;
+    }
+
+    function animateLimbs(dt, moving) {
+      if (moving) {
+        playerAnim.walkPhase += dt * 13;
+        const s = Math.sin(playerAnim.walkPhase) * 0.65;
+        pLegL.rotation.x = s; pLegR.rotation.x = -s;
+        pArmL.rotation.x = -s * 0.7;
+        if (playerAnim.atkCooldown <= 0) pArmR.rotation.x = s * 0.7;
+      } else {
+        pLegL.rotation.x = 0; pLegR.rotation.x = 0; pArmL.rotation.x = 0;
+        if (playerAnim.atkCooldown <= 0) pArmR.rotation.x = 0;
+      }
+    }
+
+    function updateTown(dt) {
+      let mx = 0, mz = 0;
+      if (keys["ArrowLeft"] || keys["KeyA"]) mx -= 1;
+      if (keys["ArrowRight"] || keys["KeyD"]) mx += 1;
+      if (keys["ArrowUp"] || keys["KeyW"]) mz -= 1;
+      if (keys["ArrowDown"] || keys["KeyS"]) mz += 1;
+
+      if (mx !== 0 || mz !== 0) {
+        const len = Math.hypot(mx, mz);
+        mx /= len; mz /= len;
+        const nx = Math.max(-WORLD_W + 1.2, Math.min(WORLD_W - 1.2, princess.position.x + mx * playerAnim.speed * dt));
+        const nz = Math.max(-WORLD_D + 1.2, Math.min(WORLD_D - 1.2, princess.position.z + mz * playerAnim.speed * dt));
+
+        let blocked = false;
+        for (const c of colliders) {
+          if (Math.hypot(nx - c.x, nz - c.z) < c.r + 0.55) { blocked = true; break; }
+        }
+        if (!blocked) {
+          princess.position.x = nx;
+          princess.position.z = nz;
+        }
+        princess.rotation.y = Math.atan2(mx, mz);
+        animateLimbs(dt, true);
+      } else {
+        animateLimbs(dt, false);
+      }
+
+      // 小矮人巡邏與生氣停留 3 秒
+      for (const d of dwarfs) {
+        if (d.quizCooldown > 0) d.quizCooldown -= dt;
+        if (d.angryTimer > 0) {
+          d.angryTimer -= dt;
+          d.group.position.y = Math.sin(d.angryTimer * 25) * 0.15;
+          if (d.angryTimer <= 0) {
+            d.group.position.y = 0;
+            d.group.children[2].material.color.setHex(0xef4444);
+          }
+          continue;
+        }
+        d.phase += dt * 2.0;
+        d.group.position.x = d.baseX + Math.cos(d.phase * 0.5) * 1.1;
+        d.group.position.y = Math.abs(Math.sin(d.phase)) * 0.2;
+
+        if (d.quizCooldown <= 0 && princess.position.distanceTo(d.group.position) < 1.35) {
+          triggerDwarfQuiz(d);
+          return;
+        }
+      }
+
+      const nearDoor = getNearbyDoor();
+      const promptEl = document.getElementById("door-prompt");
+      if (nearDoor) {
+        promptEl.style.display = "block";
+        promptEl.textContent = `靠近【${nearDoor.name}】— 按 [E] 或「開門」進入`;
+      } else {
+        promptEl.style.display = "none";
+      }
+    }
+
+    function updateBossRoom(dt) {
+      let mx = 0, mz = 0;
+      if (keys["ArrowLeft"] || keys["KeyA"]) mx -= 1;
+      if (keys["ArrowRight"] || keys["KeyD"]) mx += 1;
+      if (keys["ArrowUp"] || keys["KeyW"]) mz -= 1;
+      if (keys["ArrowDown"] || keys["KeyS"]) mz += 1;
+
+      if (mx !== 0 || mz !== 0) {
+        const len = Math.hypot(mx, mz);
+        mx /= len; mz /= len;
+        const nx = princess.position.x + mx * playerAnim.speed * dt;
+        const nz = princess.position.z + mz * playerAnim.speed * dt;
+        if (Math.hypot(nx, nz) <= 14.3) {
+          princess.position.x = nx;
+          princess.position.z = nz;
+        }
+        princess.rotation.y = Math.atan2(mx, mz);
+        animateLimbs(dt, true);
+      } else {
+        animateLimbs(dt, false);
+      }
+
+      const nearExit = Math.hypot(princess.position.x, princess.position.z - 14.2) < 3.0;
+      const promptEl = document.getElementById("door-prompt");
+      promptEl.style.display = nearExit ? "block" : "none";
+      if (nearExit) promptEl.textContent = "靠近出口門 — 按 [E] 或「開門」回小鎮";
+
+      // 小怪獸移動（85分房）
+      for (const sm of smallMonsters) {
+        if (sm.hp <= 0) continue;
+        sm.phase += dt * 2.4;
+        sm.mesh.position.x += Math.cos(sm.phase) * 2.2 * dt;
+        if (sm.mesh.position.distanceTo(princess.position) < 1.2 && playerAnim.invuln <= 0) {
+          damagePrincess(10);
+        }
+      }
+
+      if (!bossActive) return;
+
+      bossMovePhase += dt * 1.7;
+      const dx = princess.position.x - bossMesh.position.x;
+      const dz = princess.position.z - bossMesh.position.z;
+      const dist = Math.hypot(dx, dz) || 1;
+      bossMesh.rotation.y = Math.atan2(dx, dz);
+      if (dist > 3.6) {
+        bossMesh.position.x += (dx / dist) * 3.2 * dt + Math.cos(bossMovePhase) * 1.3 * dt;
+        bossMesh.position.z += (dz / dist) * 3.2 * dt;
+      }
+
+      // 85分房大怪獸連續攻擊；60分房單發攻擊
+      if (currentRoomInfo && currentRoomInfo.rapidBoss) {
+        if (bossBurstLeft > 0) {
+          bossBurstGap -= dt;
+          if (bossBurstGap <= 0) {
+            bossBurstLeft -= 1;
+            bossBurstGap = 0.24;
+            spawnBossAttack();
+          }
+        } else {
+          bossBurstTimer -= dt;
+          if (bossBurstTimer <= 0) {
+            bossBurstTimer = 1.7;
+            bossBurstLeft = 3; // 連續 3 發
+            bossBurstGap = 0;
+          }
+        }
+      } else {
+        bossBurstTimer -= dt;
+        if (bossBurstTimer <= 0) {
+          bossBurstTimer = 1.65;
+          spawnBossAttack();
+        }
+      }
+
+      if (dist < 1.9 && playerAnim.invuln <= 0) {
+        damagePrincess(15);
+      }
+    }
+
+    function updateShots(dt) {
+      for (let i = playerShots.length - 1; i >= 0; i--) {
+        const s = playerShots[i];
+        s.life -= dt;
+        s.mesh.position.x += s.vx * dt;
+        s.mesh.position.z += s.vz * dt;
+        let hit = false;
+
+        if (currentMode === "bossRoom") {
+          for (const sm of smallMonsters) {
+            if (sm.hp > 0 && s.mesh.position.distanceTo(sm.mesh.position) < 1.1) {
+              sm.hp -= 20;
+              hit = true;
+              if (sm.hp <= 0) {
+                roomArenaGroup.remove(sm.mesh);
+                score += 30;
+                updateHUD();
+              }
+              break;
+            }
+          }
+          if (!hit && bossActive && s.mesh.position.distanceTo(bossMesh.position) < 1.85) {
+            hit = true;
+            bossHp -= 25;
+            score += 20;
+            updateHUD();
+            if (bossHp <= 0) {
+              bossHp = 0;
+              bossActive = false;
+              bossMesh.visible = false;
+              score += currentRoomInfo.difficulty * 2;
+              updateHUD();
+              showToast("🎉 擊敗大怪獸！可走回南側出口門回小鎮");
+            }
+          }
+        }
+
+        if (hit || s.life <= 0) {
+          bulletsGroup.remove(s.mesh);
+          playerShots.splice(i, 1);
+        }
+      }
+
+      for (let i = enemyShots.length - 1; i >= 0; i--) {
+        const es = enemyShots[i];
+        es.life -= dt;
+        es.mesh.position.x += es.vx * dt;
+        es.mesh.position.z += es.vz * dt;
+
+        if (es.mesh.position.distanceTo(princess.position) < 1.0 && playerAnim.invuln <= 0) {
+          damagePrincess(12);
+          enemyBulletsGroup.remove(es.mesh);
+          enemyShots.splice(i, 1);
+          continue;
+        }
+        if (es.life <= 0) {
+          enemyBulletsGroup.remove(es.mesh);
+          enemyShots.splice(i, 1);
+        }
+      }
+    }
+
+    function damagePrincess(dmg) {
+      princessHp = Math.max(0, princessHp - dmg);
+      playerAnim.invuln = 0.75;
+      updateHUD();
+      if (princessHp <= 0) {
+        openEnd("💔 白雪公主倒下了", `目前得分：${score} 分`, "重新開始");
+      }
+    }
+
+    // =========================================================================
+    // 11. 介面更新、結算與事件監聽
+    // =========================================================================
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 2400);
+    }
+
+    function updateHUD() {
+      const modeEl = document.getElementById("hud-mode");
+      const hpLabel = document.getElementById("hp-label");
+      const hpVal = document.getElementById("hp-val");
+      const hpBar = document.getElementById("hp-bar");
+      const scoreVal = document.getElementById("score-val");
+      const extraLabel = document.getElementById("extra-label");
+      const extraVal = document.getElementById("extra-val");
+
+      if (currentMode === "snake2d" && snakeState) {
+        modeEl.textContent = "🐍 右上角 2D 貪吃蛇";
+        hpLabel.textContent = "模式規則";
+        hpVal.textContent = "撞蛇/撞牆即輸";
+        hpBar.style.width = "100%";
+        scoreVal.textContent = snakeState.score; // 從 0 分開始計算
+        extraLabel.textContent = "總累積得分";
+        extraVal.textContent = score;
+      } else if (currentMode === "mario3d") {
+        modeEl.textContent = `🍄 右下角 3D 跑跑馬力歐（${marioLevel}/10關）`;
+        hpLabel.textContent = "本關生命";
+        hpVal.textContent = `${marioLives} / 7 條命`;
+        hpBar.style.width = `${(marioLives / 7) * 100}%`;
+        scoreVal.textContent = score;
+        extraLabel.textContent = "過關條件";
+        extraVal.textContent = "跳上旗子進下一關";
+      } else {
+        modeEl.textContent = currentMode === "bossRoom" && currentRoomInfo
+          ? `⚔️ ${currentRoomInfo.name}`
+          : "🎄 聖誕糖果小鎮";
+        hpLabel.textContent = "白雪公主 HP";
+        hpVal.textContent = `${princessHp} / ${princessMaxHp}`;
+        hpBar.style.width = `${(princessHp / princessMaxHp) * 100}%`;
+        scoreVal.textContent = score;
+        extraLabel.textContent = "電玩店通關";
+        extraVal.textContent = arcadeClearedBanner ? `完成 (${lastArcadeScore}分)` : "尚未通關";
+      }
+
+      if (currentMode === "bossRoom") {
+        document.getElementById("boss-bar").style.width = `${Math.max(0, (bossHp / bossMaxHp) * 100)}%`;
+      }
+    }
+
+    function openEnd(title, desc, btnText) {
+      gameEnded = true;
+      modalLocked = true;
+      document.getElementById("end-title").textContent = title;
+      document.getElementById("end-desc").textContent = desc;
+      document.getElementById("end-btn").textContent = btnText;
+      document.getElementById("end-modal").classList.add("show");
+    }
+
+    document.getElementById("end-btn").addEventListener("click", () => {
+      document.getElementById("end-modal").classList.remove("show");
+      gameEnded = false;
+      modalLocked = false;
+      if (currentMode === "snake2d") {
+        startSnake2D();
+        return;
+      }
+      princessHp = princessMaxHp;
+      score = 0;
+      arcadeClearedBanner = false;
+      buildTown();
+      exitToTown({ x: 0, z: 5 });
+    });
+
+    function clearGroup(g) {
+      while (g.children.length > 0) g.remove(g.children[0]);
+    }
+    function clearShots() {
+      clearGroup(bulletsGroup);
+      clearGroup(enemyBulletsGroup);
+      playerShots.length = 0;
+      enemyShots.length = 0;
+    }
+
+    let keys = {};
+    window.addEventListener("keydown", (e) => {
+      keys[e.code] = true;
+      if (currentMode === "snake2d" && snakeState && !snakeState.over) {
+        const d = snakeState.dir;
+        if ((e.code === "ArrowUp" || e.code === "KeyW") && d.y !== 1) snakeState.nextDir = { x: 0, y: -1 };
+        if ((e.code === "ArrowDown" || e.code === "KeyS") && d.y !== -1) snakeState.nextDir = { x: 0, y: 1 };
+        if ((e.code === "ArrowLeft" || e.code === "KeyA") && d.x !== 1) snakeState.nextDir = { x: -1, y: 0 };
+        if ((e.code === "ArrowRight" || e.code === "KeyD") && d.x !== -1) snakeState.nextDir = { x: 1, y: 0 };
+      }
+      if (e.code === "Space") {
+        e.preventDefault();
+        handleAttackAction();
+      }
+      if (e.code === "KeyE" || e.code === "Enter") {
+        e.preventDefault();
+        handleDoorKey();
+      }
+    });
+    window.addEventListener("keyup", (e) => { keys[e.code] = false; });
+
+    document.querySelectorAll(".tbtn.dir").forEach((b) => {
+      const k = b.dataset.key;
+      const down = (ev) => {
+        ev.preventDefault();
+        keys[k] = true;
+        b.classList.add("active");
+        if (currentMode === "snake2d" && snakeState && !snakeState.over) {
+          const d = snakeState.dir;
+          if (k === "ArrowUp" && d.y !== 1) snakeState.nextDir = { x: 0, y: -1 };
+          if (k === "ArrowDown" && d.y !== -1) snakeState.nextDir = { x: 0, y: 1 };
+          if (k === "ArrowLeft" && d.x !== 1) snakeState.nextDir = { x: -1, y: 0 };
+          if (k === "ArrowRight" && d.x !== -1) snakeState.nextDir = { x: 1, y: 0 };
+        }
+      };
+      const up = (ev) => { ev.preventDefault(); keys[k] = false; b.classList.remove("active"); };
+      b.addEventListener("pointerdown", down);
+      b.addEventListener("pointerup", up);
+      b.addEventListener("pointerleave", up);
+      b.addEventListener("pointercancel", up);
+    });
+
+    document.getElementById("btn-door").addEventListener("pointerdown", (ev) => { ev.preventDefault(); handleDoorKey(); });
+    document.getElementById("btn-atk").addEventListener("pointerdown", (ev) => { ev.preventDefault(); handleAttackAction(); });
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      if (currentMode === "snake2d") resizeSnakeCanvas();
+    });
+
+    const clock = new THREE.Clock();
+    function loop() {
+      requestAnimationFrame(loop);
+      const dt = Math.min(clock.getDelta(), 0.05);
+
+      if (playerAnim.atkCooldown > 0) playerAnim.atkCooldown -= dt;
+      if (playerAnim.invuln > 0) playerAnim.invuln -= dt;
+
+      if (!gameEnded && !modalLocked) {
+        if (currentMode === "town") {
+          updateTown(dt);
+        } else if (currentMode === "bossRoom") {
+          updateBossRoom(dt);
+        } else if (currentMode === "mario3d") {
+          updateMario3D(dt);
+        } else if (currentMode === "snake2d") {
+          updateSnake2D(dt);
+          drawSnake2D();
+        }
+        updateShots(dt);
+      }
+
+      if (currentMode !== "snake2d" && currentMode !== "p5Arcade") {
+        const camGoal = currentMode === "mario3d"
+          ? new THREE.Vector3(princess.position.x * 0.6, princess.position.y + 6.5, princess.position.z + 9.5)
+          : new THREE.Vector3(princess.position.x, princess.position.y + 8.5, princess.position.z + 11.5);
+        camera.position.lerp(camGoal, 1 - Math.exp(-7 * dt));
+        camera.lookAt(princess.position.x, princess.position.y + 1.3, princess.position.z - 2.5);
+        renderer.render(scene, camera);
+      }
+    }
+
+    buildTown();
+    princess.position.set(0, 0, 5);
+    updateHUD();
+    loop();
+  </script>
+</body>
+</html>
